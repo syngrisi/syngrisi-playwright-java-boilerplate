@@ -1,0 +1,58 @@
+name: Java Playwright Tests
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  test:
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:8
+        ports:
+          - 27017:27017
+    steps:
+      - uses: actions/checkout@v4
+
+      # JDK 21 is used both to launch Gradle and as the build toolchain.
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # Node is needed to start the Syngrisi server (the visual-testing backend).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Syngrisi
+        run: npm i -g @syngrisi/syngrisi
+
+      - name: Start Syngrisi server
+        run: syngrisi start
+        env:
+          SYNGRISI_AUTH: 'false'
+          SYNGRISI_DB_URI: 'mongodb://127.0.0.1:27017/SyngrisiDb'
+
+      - name: Wait for Syngrisi server
+        run: npx wait-on http://localhost:3000 --timeout 60000
+
+      # Playwright for Java auto-downloads its browser binaries on first run.
+      - name: Run tests
+        run: gradle test --no-daemon --console=plain
+
+      - name: Stop Syngrisi server
+        if: always()
+        run: syngrisi stop || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-report
+          path: build/reports/tests/test/
+          retention-days: 30

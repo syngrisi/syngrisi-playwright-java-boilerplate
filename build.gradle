@@ -1,0 +1,47 @@
+plugins {
+    id 'groovy'
+    id 'java'
+}
+
+repositories {
+    mavenCentral()
+}
+
+java {
+    // Compile and run on the Java 21 toolchain (Gradle auto-detects an installed JDK 21).
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+ext {
+    playwrightVersion = '1.49.0'
+    junitVersion = '5.11.3'
+    groovyVersion = '4.0.22'
+}
+
+dependencies {
+    // The Syngrisi core-api client (a port of the JS @syngrisi/core-api) is bundled in
+    // src/main/groovy and compiled by the 'groovy' plugin; it needs the Groovy runtime.
+    // When a published JVM artifact is available you can drop src/main/groovy and depend on it.
+    implementation "org.apache.groovy:groovy:${groovyVersion}"
+    implementation "org.apache.groovy:groovy-json:${groovyVersion}"
+
+    // Playwright for Java.
+    testImplementation "com.microsoft.playwright:playwright:${playwrightVersion}"
+
+    // JUnit 5.
+    testImplementation platform("org.junit:junit-bom:${junitVersion}")
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+    maxParallelForks = 1
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+        exceptionFormat 'full'
+        showStandardStreams = true
+    }
+}
