@@ -30,25 +30,26 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install Syngrisi
-        run: npm i -g @syngrisi/syngrisi
-
+      # Start the Syngrisi server (the `sy` bin = the server) in the background and wait for it.
       - name: Start Syngrisi server
-        run: syngrisi start
+        run: |
+          nohup npx -y @syngrisi/syngrisi@latest > /tmp/syngrisi.log 2>&1 &
+          npx -y wait-on http://localhost:3000 --timeout 90000
         env:
           SYNGRISI_AUTH: 'false'
           SYNGRISI_DB_URI: 'mongodb://127.0.0.1:27017/SyngrisiDb'
 
-      - name: Wait for Syngrisi server
-        run: npx wait-on http://localhost:3000 --timeout 60000
-
       # Playwright for Java auto-downloads its browser binaries on first run.
       - name: Run tests
-        run: gradle test --no-daemon --console=plain
+        run: ./gradlew test --no-daemon --console=plain
 
       - name: Stop Syngrisi server
         if: always()
-        run: syngrisi stop || true
+        run: pkill -f 'server/server.js' || true
+
+      - name: Syngrisi server log
+        if: failure()
+        run: cat /tmp/syngrisi.log || true
 
       - uses: actions/upload-artifact@v4
         if: always()
